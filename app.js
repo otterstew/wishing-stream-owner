@@ -180,7 +180,7 @@ async function api(path) {
 }
 
 function clearData() {
-  for (const id of ["upcoming", "new-bookings", "grid", "feeds", "quarters", "gites", "kinds", "kept", "review", "guest-list", "past-list",
+  for (const id of ["upcoming", "new-bookings", "grid", "feeds", "expected", "quarters", "gites", "kinds", "kept", "review", "guest-list", "past-list",
     "enquiry-list", "direct-list", "gap-list", "task-list"]) $(id).replaceChildren();
   $("todo-prompt").textContent = "";
   $("todo").open = false;
@@ -902,6 +902,59 @@ function renderCosts(c) {
   }
 }
 
+// Still to come: the confirmed stays' money by the month it should arrive,
+// worked out by the bookings function (expected.ts). Net is what should reach
+// the bank. A stay priced from the calendar rate, not Vrbo's booking email,
+// says so; a stay with no rate for some nights says that too.
+const shortDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+const BASIS = {
+  booking: "",
+  rate: " · priced from the rate",
+  partial_rate: " · priced from the rate, some nights have none",
+  no_rate: " · no rate for these nights",
+};
+
+async function loadExpected() {
+  try {
+    renderExpected(await api("/expected"));
+  } catch (e) {
+    // Shown in place, not as a warning: the rest of Money still loads.
+    $("expected").replaceChildren(el("li", { class: "empty" }, `Could not work this out: ${e.message}`));
+  }
+}
+
+function renderExpected(x) {
+  const list = $("expected");
+  list.replaceChildren();
+  $("expected-note").textContent = "";
+  if (!x.months.length) {
+    list.append(el("li", { class: "empty" }, "Nothing booked that is still to pay."));
+    return;
+  }
+  for (const m of x.months) {
+    const label = monthFmt.format(new Date(`${m.month}-01T00:00:00Z`));
+    const details = el("details", { class: "kind" },
+      el("summary", {}, el("span", {}, `${label} · ${m.stays} stay${m.stays === 1 ? "" : "s"}`),
+        el("span", { class: "amt" }, `${eur(m.net)} net`)));
+    const inner = el("ul", {});
+    for (const s of x.stays) {
+      for (const d of s.dues.filter((d) => d.on.slice(0, 7) === m.month)) {
+        const what = d.what === "payout" ? "Vrbo pays" : d.what === "deposit" ? "deposit due" : "balance due";
+        const when = d.on === x.today ? "today" : shortDay(d.on);
+        inner.append(el("li", {},
+          el("span", {}, `${s.name}, ${shortDay(s.checkin)}–${shortDay(s.checkout)} · ${what} ${when}${BASIS[s.basis] ?? ""}`),
+          el("span", { class: "amt" }, eur(d.net))));
+      }
+    }
+    details.append(inner);
+    list.append(el("li", {}, details));
+  }
+  const net = x.months.reduce((t, m) => t + m.net, 0);
+  const gross = x.months.reduce((t, m) => t + m.gross, 0);
+  $("expected-note").textContent = `In all, ${eur(net)} net (${eur(gross)} before Vrbo's fees, at the ${x.deductionPercent}% its payouts have kept so far). ` +
+    "Not counted for URSSAF until it is paid.";
+}
+
 // Every year, newest first: gross, Vrbo's fees and net, opening to each gîte.
 // In euros. Vrbo paid in pounds until 2019; those years are converted at the
 // owner's flat rate, and the year says how many pounds that was.
@@ -964,7 +1017,7 @@ for (const tab of document.querySelectorAll(".fd-tabs a")) {
   });
 }
 
-$("money").addEventListener("toggle", () => { if ($("money").open) { loadYears(); loadMoney(); } });
+$("money").addEventListener("toggle", () => { if ($("money").open) { loadExpected(); loadYears(); loadMoney(); } });
 $("money-prev").addEventListener("click", () => { moneyYear -= 1; loadMoney(); });
 $("money-next").addEventListener("click", () => { moneyYear += 1; loadMoney(); });
 
