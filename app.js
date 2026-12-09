@@ -308,14 +308,17 @@ function renderMonth(r, data) {
       const cls = ["cell", d.dow === 0 || d.dow === 6 ? "weekend" : "", d.date === data.today ? "today" : ""].join(" ");
       row.append(el("div", { class: cls, style: { gridColumn: `${d.day + 1}` } }));
     }
+    // Stays alternate between two greens, so back-to-back stays never read as one.
+    let nth = 0;
     for (const b of bars(data.stays.filter((s) => s.property === p.slug), r.from, r.to)) {
       // A direct hold is dates promised, not a guest; a confirmed direct
       // booking is a guest the owner took, and must also be blocked on Vrbo.
       const kind = b.status === "blocked" ? "block"
         : b.channel === "direct" ? (b.status === "tentative" ? "hold" : "direct") : "guest";
       const turn = turnovers.has(`${p.slug}|${b.checkin}`) && !b.clippedStart;
+      const alt = kind === "guest" || kind === "direct" ? nth++ % 2 === 1 : false;
       const cls = ["bar", `bar-${kind}`, b.clippedStart ? "clip-start" : "", b.clippedEnd ? "clip-end" : "",
-        turn ? "turn" : ""].join(" ");
+        turn ? "turn" : "", alt ? "alt" : ""].join(" ");
       const n = Math.round((Date.parse(b.checkout) - Date.parse(b.checkin)) / 86_400_000);
       const what = { block: "Owner block", hold: "Hold (direct, not confirmed)", direct: "Direct booking", guest: "Guest stay" }[kind];
       const text = `${what}: ${fmtDate(b.checkin)} → ${fmtDate(b.checkout)}, ${n} night${n === 1 ? "" : "s"}` +
@@ -948,6 +951,17 @@ function renderYears(h) {
     list.append(el("li", {}, el("span", {}, `${y.year}, paid in ${y.currency}: `),
       el("span", { class: "amt" }, `${amount(y.gross, y.currency)} gross · ${amount(y.net, y.currency)} net`)));
   }
+}
+
+// Phone tabs: a tap opens a folded section (Messages, Money) as well as
+// scrolling to it, and marks the tab. Money still loads only when opened.
+for (const tab of document.querySelectorAll(".fd-tabs a")) {
+  tab.addEventListener("click", () => {
+    const target = document.querySelector(tab.getAttribute("href"));
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    for (const t of document.querySelectorAll(".fd-tabs a")) t.removeAttribute("aria-current");
+    tab.setAttribute("aria-current", "true");
+  });
 }
 
 $("money").addEventListener("toggle", () => { if ($("money").open) { loadYears(); loadMoney(); } });

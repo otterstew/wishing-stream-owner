@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-GB" data-hue="blossom">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,9 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <!--
     Only this page's own files, the pinned Supabase client from jsdelivr, the
-    project's own API, and the Otter fonts (Google Fonts for Cormorant Garamond,
-    jsdelivr for iA Writer). data: images are the authenticator QR code, which
-    Supabase returns as an SVG data URL.
+    project's own API, and the Front desk fonts (Figtree and Martian Mono, from
+    Google Fonts). data: images are the authenticator QR code, which Supabase
+    returns as an SVG data URL.
   -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src https://wqncpiokoaqwhpcwtawd.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>WS Owner · Wishing Stream</title>
@@ -17,14 +17,15 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#EDEBE7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1C1B19" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eceeea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1210" media="(prefers-color-scheme: dark)">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Martian+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="top">
+    <a class="fd-home" href="https://openbrain.thewishingstream.com/" aria-label="Back to Notes"><b>N</b>Notes</a>
     <h1>Wishing Stream <span class="h1-tag">Owner</span></h1>
     <button id="sign-out" class="link" hidden>Sign out</button>
   </header>
@@ -72,29 +73,22 @@
 
     <!-- Signed in. -->
     <div id="app" hidden>
-      <section class="card">
-        <h2>Next two weeks</h2>
+      <!-- Home, in the owner's order (9 Dec 2026): this week's arrivals, the
+           messages they need, the calendar, then money. The rest follows. -->
+      <section id="arrivals" class="card">
+        <h2>This week and next</h2>
         <ol id="upcoming" class="upcoming"></ol>
-      </section>
-
-      <!-- New bookings: what came in during the last fortnight, and when. Vrbo's
-           calendar feed has no booking date, so "booked" is when the sync first
-           saw the stay; the sync runs every half hour. -->
-      <section class="card">
-        <h2>New bookings</h2>
-        <p class="hint">The last two weeks, newest first. Booked means when the sync first saw it, within about half an hour.</p>
-        <ol id="new-bookings" class="upcoming"></ol>
       </section>
 
       <!-- To do: the messages upcoming stays need. Closed by default (it shows
            guests' contact details); the heading says what is due. -->
       <details id="todo" class="card money">
-        <summary><h2>To do</h2><span id="todo-prompt" class="hint-inline"></span></summary>
+        <summary><h2>Messages to send</h2><span id="todo-prompt" class="hint-inline"></span></summary>
         <p class="hint">Welcome email a week before, WhatsApp the day before, goodbye on the day, review request two days after. Nothing is sent from here: send it, then tick it off.</p>
         <ul id="task-list" class="guest-list"></ul>
       </details>
 
-      <section class="card">
+      <section id="sec-calendar" class="card">
         <div class="month-bar">
           <button id="prev" class="nav" aria-label="Previous month">‹</button>
           <h2 id="month-title"></h2>
@@ -112,35 +106,6 @@
           <li><span class="key key-direct"></span>Direct booking</li>
         </ul>
       </section>
-
-      <!-- Enquiries, holds and short gaps: what is waiting on the owner. Closed by
-           default (it names guests); the heading says what needs doing. -->
-      <details id="pipeline" class="card money">
-        <summary><h2>Enquiries &amp; holds</h2><span id="pipeline-prompt" class="hint-inline"></span></summary>
-        <h3 class="sub">Enquiries</h3>
-        <p id="reply-time" class="hint"></p>
-        <ul id="enquiry-list" class="guest-list"></ul>
-        <h3 class="sub">Direct bookings and holds</h3>
-        <p class="hint">Each must also be blocked on Vrbo, by its calendar import or by hand. A hold is not released on its own: confirm or cancel it.</p>
-        <ul id="direct-list" class="guest-list"></ul>
-        <h3 class="sub">Short gaps, next twelve months</h3>
-        <p class="hint">Up to six free nights between stays or before a block. The website already sells each one whole (never under 3 nights); Vrbo only does once you lower its minimum stay for that arrival day. Tick "Done on Vrbo" when you have.</p>
-        <ul id="gap-list" class="guest-list"></ul>
-        <p class="hint">To quote, hold or confirm a booking, ask Claude.</p>
-      </details>
-
-      <!-- Guests: closed by default like Money, but the heading always says how
-           many upcoming guests still need an email, which Vrbo never gives. -->
-      <details id="guests" class="card money">
-        <summary><h2>Guests</h2><span id="guests-prompt" class="hint-inline"></span></summary>
-        <p class="hint">Vrbo gives each guest's name, phone and party, but not their email. Add it when you have it.</p>
-        <ul id="guest-list" class="guest-list"></ul>
-        <details id="past-guests" class="past-guests">
-          <summary><h3 class="sub">Past guests</h3><span id="past-count" class="hint-inline"></span></summary>
-          <p class="hint">Everyone who has stayed, most recent first. Vrbo removes the email after a stay, so these are not prompted for; add one if you have it.</p>
-          <ul id="past-list" class="guest-list"></ul>
-        </details>
-      </details>
 
       <!-- Closed by default: the calendar is what gets glanced at over someone's
            shoulder, and the money should not be on it. Loaded when opened. -->
@@ -173,10 +138,58 @@
         <p class="hint">Counts the Vrbo payouts imported and the direct payments recorded, without the tourist tax collected on direct stays.</p>
       </details>
 
+      <!-- New bookings: what came in during the last fortnight, and when. Vrbo's
+           calendar feed has no booking date, so "booked" is when the sync first
+           saw the stay; the sync runs every half hour. -->
+      <section class="card">
+        <h2>New bookings</h2>
+        <p class="hint">The last two weeks, newest first. Booked means when the sync first saw it, within about half an hour.</p>
+        <ol id="new-bookings" class="upcoming"></ol>
+      </section>
+
+      <!-- Enquiries, holds and short gaps: what is waiting on the owner. Closed by
+           default (it names guests); the heading says what needs doing. -->
+      <details id="pipeline" class="card money">
+        <summary><h2>Enquiries &amp; holds</h2><span id="pipeline-prompt" class="hint-inline"></span></summary>
+        <h3 class="sub">Enquiries</h3>
+        <p id="reply-time" class="hint"></p>
+        <ul id="enquiry-list" class="guest-list"></ul>
+        <h3 class="sub">Direct bookings and holds</h3>
+        <p class="hint">Each must also be blocked on Vrbo, by its calendar import or by hand. A hold is not released on its own: confirm or cancel it.</p>
+        <ul id="direct-list" class="guest-list"></ul>
+        <h3 class="sub">Short gaps, next twelve months</h3>
+        <p class="hint">Up to six free nights between stays or before a block. The website already sells each one whole (never under 3 nights); Vrbo only does once you lower its minimum stay for that arrival day. Tick "Done on Vrbo" when you have.</p>
+        <ul id="gap-list" class="guest-list"></ul>
+        <p class="hint">To quote, hold or confirm a booking, ask Claude.</p>
+      </details>
+
+      <!-- Guests: closed by default like Money, but the heading always says how
+           many upcoming guests still need an email, which Vrbo never gives. -->
+      <details id="guests" class="card money">
+        <summary><h2>Guests</h2><span id="guests-prompt" class="hint-inline"></span></summary>
+        <p class="hint">Vrbo gives each guest's name, phone and party, but not their email. Add it when you have it.</p>
+        <ul id="guest-list" class="guest-list"></ul>
+        <details id="past-guests" class="past-guests">
+          <summary><h3 class="sub">Past guests</h3><span id="past-count" class="hint-inline"></span></summary>
+          <p class="hint">Everyone who has stayed, most recent first. Vrbo removes the email after a stay, so these are not prompted for; add one if you have it.</p>
+          <ul id="past-list" class="guest-list"></ul>
+        </details>
+      </details>
+
       <section class="card">
         <h2>Vrbo feeds</h2>
         <ul id="feeds" class="feeds"></ul>
       </section>
+
+
+      <!-- Phone only: the four home sections, in the owner's order. Hidden on
+           the Mac, where they are all in view. Icons are Phosphor (regular). -->
+      <nav class="fd-tabs" aria-label="Sections">
+        <a class="fd-tab" href="#arrivals"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232,216H208V40a16,16,0,0,0-16-16H64A16,16,0,0,0,48,40V216H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16Zm-40,0H176V40h16ZM64,40h96V216H64Zm80,92a12,12,0,1,1-12-12A12,12,0,0,1,144,132Z"/></svg>Arrivals</a>
+        <a class="fd-tab" href="#todo"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M168,112a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,112Zm-8,24H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16Zm72-8A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Zm-16,0A88,88,0,1,0,51.81,172.06a8,8,0,0,1,.66,6.54L40,216,77.4,203.53a7.85,7.85,0,0,1,2.53-.42,8,8,0,0,1,4,1.08A88,88,0,0,0,216,128Z"/></svg>Messages</a>
+        <a class="fd-tab" href="#sec-calendar"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></svg>Calendar</a>
+        <a class="fd-tab" href="#money"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M184,89.57V84c0-25.08-37.83-44-88-44S8,58.92,8,84v40c0,20.89,26.25,37.49,64,42.46V172c0,25.08,37.83,44,88,44s88-18.92,88-44V132C248,111.3,222.58,94.68,184,89.57ZM232,132c0,13.22-30.79,28-72,28-3.73,0-7.43-.13-11.08-.37C170.49,151.77,184,139,184,124V105.74C213.87,110.19,232,122.27,232,132ZM72,150.25V126.46A183.74,183.74,0,0,0,96,128a183.74,183.74,0,0,0,24-1.54v23.79A163,163,0,0,1,96,152,163,163,0,0,1,72,150.25Zm96-40.32V124c0,8.39-12.41,17.4-32,22.87V123.5C148.91,120.37,159.84,115.71,168,109.93ZM96,56c41.21,0,72,14.78,72,28s-30.79,28-72,28S24,97.22,24,84,54.79,56,96,56ZM24,124V109.93c8.16,5.78,19.09,10.44,32,13.57v23.37C36.41,141.4,24,132.39,24,124Zm64,48v-4.17c2.63.1,5.29.17,8,.17,3.88,0,7.67-.13,11.39-.35A121.92,121.92,0,0,0,120,171.41v23.46C100.41,189.4,88,180.39,88,172Zm48,26.25V174.4a179.48,179.48,0,0,0,24,1.6,183.74,183.74,0,0,0,24-1.54v23.79a165.45,165.45,0,0,1-48,0Zm64-3.38V171.5c12.91-3.13,23.84-7.79,32-13.57V172C232,180.39,219.59,189.4,200,194.87Z"/></svg>Money</a>
+      </nav>
     </div>
   </main>
 
