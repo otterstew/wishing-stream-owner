@@ -529,6 +529,16 @@ function sentText(m) {
     : el("span", { class: "t-missing" }, `${m.label} not sent (tried ${fmtSent(m.at)})`);
 }
 
+// What a direct guest has paid and still owes. Undefined from an older server.
+function paidLine(m) {
+  if (m === undefined) return null;
+  if (m === null) return el("div", { class: "t-missing" }, "Could not read the payments.");
+  if (m.paid <= 0) return el("div", { class: "t-missing" }, "No payment recorded yet");
+  const last = m.last_paid_on ? ` (last on ${fmtDate(m.last_paid_on)})` : "";
+  const rest = m.balance === null ? "" : m.balance > 0 ? ` · ${eur(m.balance)} due by ${fmtDate(m.balance_due)}` : " · paid in full";
+  return el("div", { class: "g-when" }, `Paid ${eur(m.paid)}${last}${rest}`);
+}
+
 // Everything sent in the last 30 days in one list, from what the enquiries and
 // guests already loaded.
 let pipelineData = null;
@@ -636,7 +646,9 @@ function renderPipeline(p) {
     let actions = null, box = null;
     if (d.status === "confirmed") {
       box = el("div", { class: "t-draft", hidden: "" });
-      const btn = el("button", { type: "button", class: "link" }, "Draft confirmation and contract");
+      // Still there once sent: the balance gets a fresh one.
+      const sent = d.emails?.some((m) => m.key === "booking_confirmation" && m.status === "sent");
+      const btn = el("button", { type: "button", class: "link" }, sent ? "Draft confirmation again" : "Draft confirmation and contract");
       btn.addEventListener("click", () => showDraftAt(`/direct/${d.id}/draft`, box, btn));
       actions = el("div", { class: "t-actions" }, btn);
     }
@@ -646,6 +658,8 @@ function renderPipeline(p) {
         el("span", { class: `state ${hs}` }, label)),
       el("div", { class: "g-when" }, `${fmtDate(d.checkin)} → ${fmtDate(d.checkout)} · ${d.gite} · ${nights(d.checkin, d.checkout)} nights`),
       el("div", { class: "g-meta" }, party(d.adults, d.children), el("span", { class: "g-ref" }, d.reservation)),
+      paidLine(d.money),
+      emailLines(d.emails),
       actions, box));
   }
 
