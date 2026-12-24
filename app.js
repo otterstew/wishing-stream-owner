@@ -11,7 +11,7 @@
 
 import {
   addDays, bars, dueLabel, feedHealth, gapVrboLine, holdState, monthRange, nights, pipelineSummary, responseHours, shiftMonth,
-  taskSummary, upcoming, whatsappLink,
+  recentEmails, taskSummary, upcoming, whatsappLink,
 } from "./calendar.js";
 
 const SUPABASE_URL = "https://wqncpiokoaqwhpcwtawd.supabase.co";
@@ -181,7 +181,7 @@ async function api(path) {
 
 function clearData() {
   for (const id of ["upcoming", "new-bookings", "grid", "feeds", "expected", "quarters", "gites", "kinds", "kept", "review", "guest-list", "past-list",
-    "enquiry-list", "direct-list", "gap-list", "task-list"]) $(id).replaceChildren();
+    "enquiry-list", "direct-list", "gap-list", "task-list", "sent-list"]) $(id).replaceChildren();
   $("todo-prompt").textContent = "";
   $("todo").open = false;
   $("guests-prompt").textContent = "";
@@ -190,6 +190,8 @@ function clearData() {
   $("pipeline").open = false;
   $("guests").open = false;
   guestData = null;
+  pipelineData = null;
+  $("sent-count").textContent = "";
   $("bankcheck").textContent = "";
   $("money").open = false;
   moneyYear = null;
@@ -483,6 +485,7 @@ async function sendTask(t, btn, msg) {
     if (!res.ok) { msg.textContent = r.error ?? `Not sent (${res.status}).`; btn.disabled = false; return; }
     if (r.to === "owner") { msg.textContent = "Test copy sent to you, not the guest."; return; }
     await loadTasks();
+    await loadGuests();
     say(`Thank-you sent to ${t.guest.name}.`);
   } catch (e) {
     msg.textContent = e.message;
@@ -509,6 +512,35 @@ async function setTask(id, status, btn, msg) {
   }
 }
 
+// ---- emails the app has sent ----
+
+const fmtSent = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+// The emails that went to one guest, for their stay or enquiry. Undefined from
+// an older server, null when it could not read the log.
+function emailLines(emails) {
+  if (emails === undefined) return null;
+  if (emails === null) return el("div", { class: "t-missing" }, "Could not read which emails were sent.");
+  if (!emails.length) return null;
+  return el("ul", { class: "sent" }, ...emails.map((m) => el("li", {}, sentText(m))));
+}
+function sentText(m) {
+  return m.status === "sent" ? `${m.label} sent ${fmtSent(m.at)}`
+    : el("span", { class: "t-missing" }, `${m.label} not sent (tried ${fmtSent(m.at)})`);
+}
+
+// Everything sent in the last 30 days in one list, from what the enquiries and
+// guests already loaded.
+let pipelineData = null;
+function renderSent() {
+  const list = $("sent-list");
+  const mails = recentEmails(pipelineData?.enquiries, guestData?.stays, Date.now(), 30);
+  $("sent-count").textContent = mails.length ? `${mails.length} in the last 30 days` : "none in the last 30 days";
+  list.replaceChildren(...mails.map((m) => el("li", {},
+    el("div", { class: "g-name" }, m.who),
+    el("div", { class: "g-when" }, sentText(m), m.gite ? ` · ${m.gite}` : null))));
+}
+
 // ---- enquiries, holds and gaps (O4) ----
 
 const SOURCE = { site: "the website", email: "email", phone: "phone", whatsapp: "WhatsApp", vrbo: "Vrbo message",
@@ -518,7 +550,9 @@ const HOLD_STATE = { open: "Hold, no end date", lapsed: "Hold lapsed", soon: "Ho
 
 async function loadPipeline() {
   try {
-    renderPipeline(await api("/pipeline"));
+    pipelineData = await api("/pipeline");
+    renderPipeline(pipelineData);
+    renderSent();
   } catch (e) {
     say(e.message, "bad");
   }
@@ -580,11 +614,13 @@ function renderPipeline(p) {
         el("span", { class: `state ${e.status}` }, ENQ_STATE[e.status] ?? e.status)),
       el("div", { class: "g-when" }, `${when} · ${e.gite ?? "any gîte"}`),
       el("div", { class: "g-meta" },
-        party(e.adults, e.children),
+        // Each in its own span: side by side, bare text runs together.
+        ...[party(e.adults, e.children),
         `via ${SOURCE[e.source] ?? e.source}`,
         wait,
         e.quoted_price ? `quoted €${Number(e.quoted_price).toLocaleString("en-GB", { minimumFractionDigits: 2 })}` : null,
-        e.lost_reason ? e.lost_reason : null),
+        e.lost_reason ? e.lost_reason : null].filter(Boolean).map((x) => el("span", {}, x))),
+      emailLines(e.emails),
       actions.childElementCount ? actions : null, box));
   }
 
@@ -719,6 +755,7 @@ async function loadGuests() {
   try {
     guestData = await api("/guests");
     renderGuests();
+    renderSent();
   } catch (e) {
     say(e.message, "bad");
   }
@@ -759,7 +796,8 @@ function guestItem(s) {
         el("span", { class: "g-when" }, `${fmtDate(s.checkin)} → ${fmtDate(s.checkout)} · ${s.gite}`)),
       el("div", { class: "g-meta" },
         s.party ? `${s.party} guests` : null,
-        s.reservation ? el("span", { class: "g-ref" }, s.reservation) : null));
+        s.reservation ? el("span", { class: "g-ref" }, s.reservation) : null),
+      emailLines(s.emails));
     if (g?.phone) {
       li.append(el("a", { class: "g-phone", href: `tel:${g.phone}` }, g.phone));
     }

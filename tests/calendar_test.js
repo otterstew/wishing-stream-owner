@@ -7,7 +7,7 @@
 // turnover, not two lines.
 
 import {
-  addDays, bars, dueLabel, feedHealth, gapVrboLine, holdState, monthRange, nights, pipelineSummary, responseHours, shiftMonth, taskSummary, upcoming, whatsappLink } from "../calendar.js";
+  addDays, bars, dueLabel, feedHealth, gapVrboLine, holdState, monthRange, nights, pipelineSummary, recentEmails, responseHours, shiftMonth, taskSummary, upcoming, whatsappLink } from "../calendar.js";
 
 let pass = 0, fail = 0;
 function eq(label, got, want) {
@@ -148,6 +148,18 @@ eq("tasks: only later ones", taskSummary([{ due_on: "2027-08-20" }], "2027-07-27
 eq("tasks: none", taskSummary([], "2027-07-27"), { text: "nothing due", urgent: false });
 eq("whatsapp: from E.164", whatsappLink("+33612345678"), "https://wa.me/33612345678");
 eq("whatsapp: not a number", whatsappLink("06 12"), null);
+
+// ---- emails sent ----
+{
+  const m = (label, at) => ({ label, at, status: "sent" });
+  const got = recentEmails(
+    [{ guest: "Ann", gite: "Les Hiboux", emails: [m("Reply", "2027-07-20T10:00:00+00:00")] }, { guest: "Bob", gite: null, emails: null }],
+    [{ guest: { name: "Cat" }, gite: "The Farmhouse", emails: [m("Old", "2027-05-01T10:00:00+00:00"), m("Welcome", "2027-07-21T10:00:00+00:00")] },
+      { guest: null, gite: "The Farmhouse" }],
+    Date.parse("2027-07-24T10:00:00Z"), 30);
+  eq("emails: both sources, newest first, old ones left out", got.map((x) => [x.who, x.label]), [["Cat", "Welcome"], ["Ann", "Reply"]]);
+  eq("emails: nothing loaded yet", recentEmails(undefined, undefined, 0, 30), []);
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 if (fail > 0) Deno.exit(1);
