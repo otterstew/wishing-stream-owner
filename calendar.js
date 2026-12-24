@@ -168,6 +168,18 @@ export function taskSummary(tasks, today) {
   return { text: bits.join(" · "), urgent: overdue > 0 };
 }
 
+// Every email sent to a guest in the last `days`, newest first, from the
+// enquiries and the stays, each with whose it is.
+export function recentEmails(enquiries, stays, now, days) {
+  const since = now - days * 86_400_000;
+  return [
+    ...(enquiries ?? []).map((e) => ({ who: e.guest, gite: e.gite, emails: e.emails })),
+    ...(stays ?? []).map((s) => ({ who: s.guest?.name, gite: s.gite, emails: s.emails })),
+  ].flatMap(({ who, gite, emails }) => (emails ?? []).map((m) => ({ ...m, who: who ?? "Guest not recorded", gite })))
+    .filter((m) => Date.parse(m.at) >= since)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
 // A WhatsApp link from an E.164 phone: wa.me wants the digits only.
 export function whatsappLink(phone) {
   return /^\+[1-9]\d{6,14}$/.test(phone ?? "") ? `https://wa.me/${phone.slice(1)}` : null;

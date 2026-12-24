@@ -344,7 +344,7 @@ details { margin: 0 0 var(--s3); }
 .g-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--s4); }
 .g-name { font-weight: 600; }
 .g-when, .g-meta { color: var(--ink-2); font-size: var(--t-sm); }
-.g-meta { display: flex; gap: var(--s3); }
+.g-meta { display: flex; flex-wrap: wrap; column-gap: var(--s3); }
 .g-ref, .g-phone { font-family: var(--font-figures); font-size: var(--t-sm); }
 .g-phone { display: inline-block; margin-top: 6px; color: var(--accent-text); }
 .g-email { margin-top: 6px; font-size: var(--t-sm); overflow-wrap: anywhere; }
@@ -374,6 +374,7 @@ details { margin: 0 0 var(--s3); }
 .t-actions a { font-size: var(--t-sm); }
 .t-flag { color: var(--warn); font-weight: 600; font-size: var(--t-sm); }
 .t-missing { color: var(--warn); font-size: var(--t-sm); }
+.sent { list-style: none; margin: 4px 0 0; padding: 0; color: var(--ink-2); font-size: var(--t-sm); }
 .t-draft { margin-top: var(--s2); }
 .t-draft textarea { font-size: var(--t-sm); line-height: 1.5; background: var(--surface); }
 .t-draft button { margin-top: var(--s2); margin-right: var(--s2); }
