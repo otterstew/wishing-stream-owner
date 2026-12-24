@@ -376,10 +376,10 @@ async function loadTasks() {
   }
 }
 
-// Which contact a task needs: email for the welcome email and the review
-// request, the phone for the WhatsApps.
-const NEEDS = { welcome_email: "email", review_request: "email", welcome_message: "phone", goodbye_message: "phone",
-  notify_caretaker: null };
+// Which contact a task needs: an email address for the emails, the phone for
+// the WhatsApp the day after arrival, which the owner writes himself.
+const NEEDS = { booking_welcome: "email", welcome_email: "email", welcome_message: "email", arrival_check: "phone",
+  goodbye_message: "email", review_request: "email", notify_caretaker: null };
 
 function renderTasks(tasks, today) {
   const sum = taskSummary(tasks, today);
@@ -401,12 +401,20 @@ function renderTasks(tasks, today) {
     if (need && !g?.[need]) actions.append(el("span", { class: "t-missing" }, `No ${need} on file — add it under Guests`));
     const msg = el("span", { class: "g-msg", role: "status" });
     const draftBox = el("div", { class: "t-draft", hidden: "" });
-    if (need) {
+    // A direct guest's thank-you: one tap, once the deposit is in the bank.
+    if (t.kind === "booking_welcome" && g?.email) {
+      const btn = el("button", { type: "button" }, "Deposit is in: send it");
+      btn.addEventListener("click", () => sendTask(t, btn, msg));
+      actions.append(btn);
+    }
+    if (need === "email") {
       const btn = el("button", { type: "button", class: "link" }, "Draft");
       btn.addEventListener("click", () => showDraft(t, g, draftBox, btn));
       actions.append(btn);
     }
+    // An email that goes by itself needs no Done; Skip stops it going.
     for (const [status, label] of [["done", "Done"], ["skipped", "Skip"]]) {
+      if (status === "done" && t.sends_itself) continue;
       const btn = el("button", { type: "button", class: status === "done" ? "" : "link" }, label);
       btn.addEventListener("click", () => setTask(t.id, status, btn, msg));
       actions.append(btn);
@@ -421,15 +429,15 @@ function renderTasks(tasks, today) {
         (t.channel === "direct" ? " · direct" : "")),
       t.same_day_arrival && t.kind.startsWith("welcome")
         ? el("div", { class: "t-flag" }, "Same-day turnover on arrival: the gîte is cleaned in hours") : null,
+      t.sends_itself ? el("div", { class: "g-meta" }, "Sends itself on the day. Skip stops it.") : null,
       t.kind === "goodbye_message" ? el("div", { class: "g-meta" }, `Turnover after: ${t.turnover_by}`) : null,
       actions, draftBox));
   }
 }
 
 // The message, drafted in the owner's wording, to read, edit and send from
-// his own email or WhatsApp. The email link carries the draft into his mail
-// app; nothing is sent from the page. Gaps such as the welcome pack password
-// are marked in [brackets] for him to fill.
+// his own email. The email link carries the draft into his mail app; only
+// sendTask sends from the page. Any gap is marked in [brackets] to fill.
 async function showDraft(t, g, box, btn) {
   if (!box.hidden) { box.hidden = true; return; }
   btn.disabled = true;
@@ -458,6 +466,28 @@ async function showDraft(t, g, box, btn) {
   }
   box.hidden = false;
   btn.disabled = false;
+}
+
+// Sends a direct guest's thank-you. The server sends it at most once, whatever
+// is tapped; while guest emails are in dry run it comes to the owner instead.
+async function sendTask(t, btn, msg) {
+  btn.disabled = true;
+  msg.textContent = "Sending…";
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(`${OWNER_API}/tasks/${t.id}/send`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${session.access_token}`, "content-type": "application/json" },
+    });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.textContent = r.error ?? `Not sent (${res.status}).`; btn.disabled = false; return; }
+    if (r.to === "owner") { msg.textContent = "Test copy sent to you, not the guest."; return; }
+    await loadTasks();
+    say(`Thank-you sent to ${t.guest.name}.`);
+  } catch (e) {
+    msg.textContent = e.message;
+    btn.disabled = false;
+  }
 }
 
 async function setTask(id, status, btn, msg) {
