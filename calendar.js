@@ -34,25 +34,22 @@ export function shiftMonth(ym, n) {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
 }
 
-// Where each stay sits in a grid whose columns are the nights of [from, to).
-// `start` is the 1-based column of its first night in view and `span` how many
-// nights it shows. A stay that began before the month or runs past it is
-// clipped, and says so, so the page can draw a flat edge instead of a rounded
-// one: a bar that looks like it starts on the 1st must not be mistaken for an
-// arrival on the 1st.
-export function bars(stays, from, to) {
+// Where each stay sits along a month of [from, to), as percentages of its
+// length, for a calendar drawn the way a day goes: guests leave in the morning
+// and arrive in the afternoon, so a stay runs from the middle of its first day
+// to the middle of its last, and a same-day turnover meets in the middle. A
+// stay that began before the month or runs past it is clipped, and says so, so
+// the page can draw a flat edge: a bar that starts on the 1st must not be
+// mistaken for an arrival on the 1st.
+export function spans(stays, from, to) {
+  const days = nights(from, to);
+  const pct = (n) => Math.round((n / days) * 10000) / 100;
   const out = [];
   for (const s of stays) {
-    if (!(s.checkin < to && s.checkout > from)) continue;
-    const first = s.checkin < from ? from : s.checkin;
-    const end = s.checkout > to ? to : s.checkout;
-    out.push({
-      ...s,
-      start: nights(from, first) + 1,
-      span: nights(first, end),
-      clippedStart: s.checkin < from,
-      clippedEnd: s.checkout > to,
-    });
+    if (!(s.checkin < to && s.checkout >= from)) continue;
+    const a = nights(from, s.checkin) + 0.5;
+    const b = nights(from, s.checkout) + 0.5;
+    out.push({ ...s, a: pct(Math.max(0, a)), b: pct(Math.min(days, b)), clippedStart: a < 0, clippedEnd: b > days });
   }
   return out;
 }
@@ -111,23 +108,6 @@ export function responseHours(receivedAt, respondedAt, now) {
   return Math.max(0, Math.round((end - Date.parse(receivedAt)) / 3_600_000));
 }
 
-// The section heading: what is waiting on the owner, in a few words. Empty
-// parts are left out; nothing waiting says so.
-export function pipelineSummary(p, today) {
-  const unanswered = p.enquiries.filter((e) => e.status === "new").length;
-  const waiting = p.enquiries.filter((e) => e.status === "responded").length;
-  const holds = p.direct.filter((d) => d.status === "tentative");
-  const lapsed = holds.filter((h) => holdState(h.hold_expires_on, today) === "lapsed").length;
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const bits = [];
-  if (unanswered) bits.push(plural(unanswered, "enquiry to answer", "enquiries to answer"));
-  if (waiting) bits.push(plural(waiting, "waiting on the guest", "waiting on guests"));
-  if (holds.length) bits.push(plural(holds.length, "hold", "holds") + (lapsed ? ` (${lapsed} lapsed)` : ""));
-  const toOpen = p.gaps.filter((g) => g.vrbo?.kind === "lower" && !g.vrbo_done_at).length;
-  if (p.gaps.length) bits.push(plural(p.gaps.length, "short gap", "short gaps") + (toOpen ? ` (${toOpen} to open on Vrbo)` : ""));
-  return { text: bits.join(" · ") || "nothing waiting", urgent: unanswered > 0 || lapsed > 0 };
-}
-
 // What one short gap needs on Vrbo, in a line (owner, 16 Oct 2026). The site
 // already sells a short gap whole; Vrbo only does once its minimum for that
 // arrival day is lowered by hand. `action` says which button goes with it.
@@ -157,17 +137,6 @@ export function dueLabel(due, today, fmt) {
   return fmt ? fmt(due) : due;
 }
 
-// The section heading: overdue and due-this-week counts, or that nothing is.
-export function taskSummary(tasks, today) {
-  const overdue = tasks.filter((t) => t.due_on < today).length;
-  const week = tasks.filter((t) => t.due_on >= today && nights(today, t.due_on) < 7).length;
-  const bits = [];
-  if (overdue) bits.push(`${overdue} overdue`);
-  if (week) bits.push(`${week} due this week`);
-  if (!bits.length) bits.push(tasks.length ? `next in ${nights(today, tasks[0].due_on)} days` : "nothing due");
-  return { text: bits.join(" · "), urgent: overdue > 0 };
-}
-
 // Every email sent to a guest in the last `days`, newest first, from the
 // enquiries and the stays, each with whose it is.
 export function recentEmails(enquiries, stays, now, days) {
@@ -183,4 +152,31 @@ export function recentEmails(enquiries, stays, now, days) {
 // A WhatsApp link from an E.164 phone: wa.me wants the digits only.
 export function whatsappLink(phone) {
   return /^\+[1-9]\d{6,14}$/.test(phone ?? "") ? `https://wa.me/${phone.slice(1)}` : null;
+}
+
+// ---- dates in words ----
+
+const fmt = (o) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "UTC" });
+const WORDS = { weekday: fmt({ weekday: "short" }), month: fmt({ month: "long" }) };
+
+// "5 to 12 June", "29 June to 6 July", "28 December 2026 to 4 January 2027".
+// The year only when it is not this one: next summer's bookings are already
+// in, and "19 July" alone would read as this July.
+export function stayDates(checkin, checkout, today, weekdays = false) {
+  const part = (d, withMonth, withYear) => {
+    const at = new Date(`${d}T00:00:00Z`);
+    return [weekdays ? WORDS.weekday.format(at) : null, Number(d.slice(8)), withMonth ? WORDS.month.format(at) : null,
+      withYear ? d.slice(0, 4) : null].filter(Boolean).join(" ");
+  };
+  const oneMonth = checkin.slice(0, 7) === checkout.slice(0, 7), oneYear = checkin.slice(0, 4) === checkout.slice(0, 4);
+  const now = today.slice(0, 4);
+  return `${part(checkin, !oneMonth, !oneYear)} to ${part(checkout, true, !oneYear || checkout.slice(0, 4) !== now)}`;
+}
+
+// A stay's own address in the page: the gîte and the day it starts, never the
+// guest. Two stays cannot start in one gîte on one day.
+export const stayId = (property, checkin) => `stay-${property}-${checkin}`;
+export function parseStayId(id) {
+  const m = /^stay-([a-z0-9-]+)-(\d{4}-\d{2}-\d{2})$/.exec(id ?? "");
+  return m ? { property: m[1], checkin: m[2] } : null;
 }

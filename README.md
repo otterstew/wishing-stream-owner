@@ -23,8 +23,10 @@ accounts to create; sign-ups are off in the project.
 | File | What it is |
 | --- | --- |
 | `index.html` | The page, with its Content-Security-Policy |
-| `app.js` | Sign-in steps, API calls, rendering |
-| `calendar.js` | Pure date arithmetic: month grids, clipping, turnovers, feed health |
+| `app.js` | Sign-in steps, API calls, the four tabs and a stay's page |
+| `calendar.js` | Pure date arithmetic: where stays sit in a month, turnovers, dates in words, feed health |
+| `styles.css`, `design/DESIGN.md` | The look, and its rules |
+| `tests/preview/` | `build-look.mjs` builds the page with a made-up server, to look at a change before it is live; `shoot.mjs` checks every screen (needs playwright) |
 | `tests/calendar_test.js` | `deno run --no-config tests/calendar_test.js` |
 | `CNAME` | The custom domain for GitHub Pages |
 | `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | Lets the page install as its own phone app (Android: Chrome › Install; iPhone: Safari › Add to Home Screen). The CSP allows `manifest-src 'self'` for it. |

@@ -7,7 +7,7 @@
 // turnover, not two lines.
 
 import {
-  addDays, bars, dueLabel, feedHealth, gapVrboLine, holdState, monthRange, nights, pipelineSummary, recentEmails, responseHours, shiftMonth, taskSummary, upcoming, whatsappLink } from "../calendar.js";
+  addDays, dueLabel, feedHealth, gapVrboLine, holdState, monthRange, nights, parseStayId, recentEmails, responseHours, shiftMonth, spans, stayDates, stayId, upcoming, whatsappLink } from "../calendar.js";
 
 let pass = 0, fail = 0;
 function eq(label, got, want) {
@@ -32,30 +32,30 @@ eq("month: 31 days", oct.days.length, 31);
 eq("month: 1 Oct 2026 is a Thursday", oct.days[0].dow, 4);
 eq("month: February in a leap year", monthRange("2028-02").days.length, 29);
 
-// ---- bars ----
-eq("bar: inside the month", bars([s("a", "2026-10-03", "2026-10-10")], oct.from, oct.to).map((b) =>
-  [b.start, b.span, b.clippedStart, b.clippedEnd]), [[3, 7, false, false]]);
+// ---- spans: a stay runs from the middle of its first day to the middle of its last ----
+{
+  // A 30-day month keeps the sums readable: a day is 3.33%.
+  const jun = monthRange("2027-06");
+  const at = (...a) => spans([s("a", ...a)], jun.from, jun.to).map((x) => [x.a, x.b, x.clippedStart, x.clippedEnd]);
+  eq("span: inside the month", at("2027-06-05", "2027-06-12"), [[15, 38.33, false, false]]);
+  eq("span: a turnover meets", at("2027-06-12", "2027-06-19")[0][0], at("2027-06-05", "2027-06-12")[0][1]);
+  eq("span: began last month", at("2027-05-29", "2027-06-05"), [[0, 15, true, false]]);
+  eq("span: runs into next month", at("2027-06-26", "2027-07-03"), [[85, 100, false, true]]);
+  eq("span: leaves on the 1st, half a day shows", at("2027-05-25", "2027-06-01"), [[0, 1.67, true, false]]);
+  eq("span: arrives on the last day, half a day shows", at("2027-06-30", "2027-07-05"), [[98.33, 100, false, true]]);
+  eq("span: the whole month", at("2027-05-01", "2027-08-01"), [[0, 100, true, true]]);
+  eq("span: left before the month", at("2027-05-20", "2027-05-31"), []);
+  eq("span: arrives on the 1st of next month is not shown", at("2027-07-01", "2027-07-08"), []);
+}
 
-eq("bar: checkout on the 1st of next month fills to the end, unclipped",
-  bars([s("a", "2026-10-25", "2026-11-01")], oct.from, oct.to).map((b) =>
-    [b.start, b.span, b.clippedEnd]), [[25, 7, false]]);
-
-eq("bar: started last month is clipped at the start",
-  bars([s("a", "2026-09-28", "2026-10-04")], oct.from, oct.to).map((b) =>
-    [b.start, b.span, b.clippedStart]), [[1, 3, true]]);
-
-eq("bar: runs into next month is clipped at the end",
-  bars([s("a", "2026-10-29", "2026-11-05")], oct.from, oct.to).map((b) =>
-    [b.start, b.span, b.clippedEnd]), [[29, 3, true]]);
-
-eq("bar: spans the whole month", bars([s("a", "2026-09-01", "2026-12-01")], oct.from, oct.to).map((b) =>
-  [b.start, b.span, b.clippedStart, b.clippedEnd]), [[1, 31, true, true]]);
-
-eq("bar: left on the 1st has no night in the month",
-  bars([s("a", "2026-09-24", "2026-10-01")], oct.from, oct.to), []);
-
-eq("bar: arrives on the 1st of next month is not shown",
-  bars([s("a", "2026-11-01", "2026-11-08")], oct.from, oct.to), []);
+// ---- dates in words, and a stay's address ----
+eq("dates: one month", stayDates("2027-06-05", "2027-06-12", "2027-06-04"), "5 to 12 June");
+eq("dates: two months", stayDates("2027-06-29", "2027-07-06", "2027-06-04"), "29 June to 6 July");
+eq("dates: next year says so", stayDates("2028-06-05", "2028-06-12", "2027-06-04"), "5 to 12 June 2028");
+eq("dates: over new year", stayDates("2026-12-28", "2027-01-04", "2026-12-20"), "28 December 2026 to 4 January 2027");
+eq("dates: with weekdays", stayDates("2027-06-05", "2027-06-12", "2027-06-04", true), "Sat 5 to Sat 12 June");
+eq("stay id: there and back", parseStayId(stayId("les-hiboux", "2027-06-05")), { property: "les-hiboux", checkin: "2027-06-05" });
+eq("stay id: a tab is not a stay", parseStayId("guests"), null);
 
 // ---- upcoming ----
 eq("upcoming: a turnover is one line", upcoming([
@@ -105,21 +105,6 @@ eq("hold: three days to go", holdState("2026-10-08", "2026-10-05"), "soon");
 eq("hold: a week to go", holdState("2026-10-12", "2026-10-05"), "ok");
 eq("response: answered after 5 hours", responseHours("2026-10-05T09:00:00Z", "2026-10-05T14:00:00Z", 0), 5);
 eq("response: unanswered counts up to now", responseHours("2026-10-05T09:00:00Z", null, Date.parse("2026-10-06T09:00:00Z")), 24);
-{
-  const p = {
-    enquiries: [{ status: "new" }, { status: "responded" }, { status: "lost" }],
-    direct: [{ status: "tentative", hold_expires_on: "2026-10-01" }, { status: "confirmed", hold_expires_on: null }],
-    gaps: [{ nights: 3 }],
-  };
-  eq("summary: everything waiting", pipelineSummary(p, "2026-10-05"),
-    { text: "1 enquiry to answer · 1 waiting on the guest · 1 hold (1 lapsed) · 1 short gap", urgent: true });
-  const lower = { kind: "lower", arrival: "2027-07-31", from_min: 7, to_min: 3 };
-  eq("summary: gaps to open on Vrbo", pipelineSummary({ enquiries: [], direct: [], gaps: [
-    { nights: 3, vrbo: lower }, { nights: 3, vrbo: lower, vrbo_done_at: "2026-10-16T10:00:00Z" }, { nights: 5, vrbo: { kind: "fine" } },
-  ] }, "2026-10-05"), { text: "3 short gaps (1 to open on Vrbo)", urgent: false });
-  eq("summary: nothing waiting", pipelineSummary({ enquiries: [{ status: "lost" }], direct: [], gaps: [] }, "2026-10-05"),
-    { text: "nothing waiting", urgent: false });
-}
 
 // ---- what a short gap needs on Vrbo ----
 {
@@ -142,10 +127,6 @@ eq("due: today", dueLabel("2027-07-27", "2027-07-27"), "Today");
 eq("due: tomorrow", dueLabel("2027-07-28", "2027-07-27"), "Tomorrow");
 eq("due: within a fortnight", dueLabel("2027-08-03", "2027-07-27"), "In 7 days");
 eq("due: later shows the date", dueLabel("2027-09-03", "2027-07-27", (d) => `D${d}`), "D2027-09-03");
-eq("tasks: overdue and this week", taskSummary([{ due_on: "2027-07-20" }, { due_on: "2027-07-27" }, { due_on: "2027-08-02" }, { due_on: "2027-08-20" }], "2027-07-27"),
-  { text: "1 overdue · 2 due this week", urgent: true });
-eq("tasks: only later ones", taskSummary([{ due_on: "2027-08-20" }], "2027-07-27"), { text: "next in 24 days", urgent: false });
-eq("tasks: none", taskSummary([], "2027-07-27"), { text: "nothing due", urgent: false });
 eq("whatsapp: from E.164", whatsappLink("+33612345678"), "https://wa.me/33612345678");
 eq("whatsapp: not a number", whatsappLink("06 12"), null);
 

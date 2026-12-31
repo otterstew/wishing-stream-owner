@@ -19,3 +19,10 @@
   document.addEventListener('DOMContentLoaded', apply);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) apply(); });
 })();
+/* Opened inside Sea Glass (its More screen), which has its own way back: the link home
+   is left out. Here rather than in the page, because the CSP allows no inline script. */
+(function () {
+  var framed = true;
+  try { framed = window.self !== window.top; } catch (_) { /* another site's frame */ }
+  if (framed) document.documentElement.classList.add('in-frame');
+})();
