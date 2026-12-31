@@ -11,7 +11,10 @@ let html = await readFile(join(root, "index.html"), "utf8");
 const cut = (re, to = "") => { if (!re.test(html)) throw new Error(`build-look: not found: ${re}`); html = html.replace(re, to); };
 cut(/  <!--\n    Only this page's own files[\s\S]*?-->\n/);
 cut(/  <meta http-equiv="Content-Security-Policy"[^>]*>\n/);
-cut(/  <script src="colours\.js"><\/script>\n/);
+// Only the second part of colours.js: how the page behaves inside Sea Glass. The first reads the live colours cookie.
+const framed = (await readFile(join(root, "colours.js"), "utf8")).split("/* Opened inside Sea Glass")[1];
+if (!framed) throw new Error("build-look: the Sea Glass part of colours.js was not found");
+cut(/  <script src="colours\.js"><\/script>\n/, () => `  <script>/* Opened inside Sea Glass${framed}</script>\n`);
 cut(/  <script src="https:\/\/cdn\.jsdelivr[\s\S]*?<\/script>\n/, `  <script src="fake.js"></script>\n`);
 html = html.replace(/  <link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n/g, "").replace(/  <meta name="(robots|referrer|apple-mobile-web-app-title)"[^>]*>\n/g, "");
 cut(/<title>.*<\/title>/, `<title>Wishing Stream in the new look</title>

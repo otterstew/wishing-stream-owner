@@ -242,5 +242,5 @@ a.w-stay:hover { filter: brightness(1.08); }
 @keyframes w-breathe { to { opacity: .55; } }
 
 /* Opened inside Sea Glass, which has its own way back. */
-.in-frame .w-home { display: none; }
+.in-frame :is(.w-home, .w-brand) { display: none; }
 /* owner-design:end */

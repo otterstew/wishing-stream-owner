@@ -47,6 +47,8 @@ At the top of `styles.css`, light and dark on one line each with `light-dark()`.
 - [ ] `node tests/preview/shoot.mjs /tmp/ws-look` finds nothing to fix: it looks at every screen on the phone and the Mac, light and dark (contrast 4.5:1, 44px taps, no sideways scroll), and tries the taps that save something.
 - [ ] `deno run --no-config tests/calendar_test.js` passes.
 
+Inside Sea Glass (31 Dec 2026): its bar says this app's name and has the Close, so in the frame (`in-frame`) the app leaves out its own name and links home, and its tabs are the only menu. Opened on its own it looks as it always has.
+
 ## Decisions
 
 - 9 Dec 2026: "Front desk" chosen (forest green, Figtree, Martian Mono), one page in the order arrivals, messages, calendar, money.
